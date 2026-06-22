@@ -117,7 +117,7 @@ jobs:
             --strict-markers \
             --ignore=tests/functional
       - name: Publish test results
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v3
         if: always() && hashFiles('test-results.xml') != ''
         continue-on-error: true
         with:
