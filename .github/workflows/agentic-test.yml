@@ -27,6 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           ORIG_ISSUE=$(echo "$PR_BODY" | grep -oP '(Refs|Closes|Fixes) #\K\d+' | head -1)
           if [ -z "$ORIG_ISSUE" ]; then
@@ -34,7 +35,6 @@ jobs:
           fi
           echo "original_issue=$ORIG_ISSUE" >> "$GITHUB_OUTPUT"
 
-          PR_TITLE="${{ github.event.pull_request.title }}"
           CLEAN_TITLE=$(echo "$PR_TITLE" | sed 's/\[ATDD\] Escenarios para: //')
           echo "clean_title=$CLEAN_TITLE" >> "$GITHUB_OUTPUT"
 

@@ -1,176 +1,70 @@
-# Agentic CI Template — Flujo ATDD con Copilot Coding Agent
+# Agentic CI/CD Pipeline for FastAPI
 
-Template de referencia para ejecutar un flujo agéntico gobernado en GitHub:
-el humano define la intención, Copilot propone e implementa cambios acotados,
-y GitHub Actions actúa como barrera de control.
+This repository provides a **production-style reference implementation** for
+modern CI/CD with GitHub Actions, GitHub-native security controls, and Copilot
+Coding Agent.
 
-## Importante
+The application itself is intentionally small: a FastAPI service for **meeting
+room reservations** backed by in-memory storage. The value of the repository is
+the delivery workflow around it:
 
-Este repositorio está pensado como **template**.
+- executable business contracts in Gherkin
+- local BDD and post-deploy functional testing
+- agent-assisted delivery across planning, implementation, and testing
+- preview environments with GitHub Codespaces
+- layered security checks for **SAST, SCA, and DAST**
 
-- No deberías operar el flujo directamente sobre este repo base.
-- Para cada nuevo caso de uso, crea un **repositorio nuevo usando este template**.
-- Las ejecuciones reales, Issues, PRs, labels, secrets y workflows deben vivir en ese repo nuevo.
+## Why this repository works well as a reference
 
-## Dominio de la demo: API de reservas de salas
+The domain is simple enough to understand in minutes, but rich enough to show
+real delivery controls:
 
-Este template incluye un dominio de ejemplo concreto para facilitar la
-demo del flujo agéntico ATDD: una **API de reservas de salas de reunión**.
+- overlap prevention
+- capacity validation
+- time-window validation
+- future-only cancellation
+- contract-driven testing
 
-El dominio se eligió porque:
+That keeps the focus on the **delivery pipeline**, not the business domain.
 
-- Es universalmente comprensible (cualquier persona en una empresa lo entiende).
-- Tiene reglas de negocio naturales y ricas (solapamientos, capacidades,
-  validaciones de horario) que se traducen directamente en escenarios Gherkin.
-- La complejidad técnica es baja (CRUD en memoria), pero la lógica de
-  validación es suficiente para mostrar el valor del agente desarrollador.
+## What the application does
 
-> El dominio es solo el vehículo. Lo importante es el **flujo agéntico
-> gobernado**: humano define la intención, agentes ejecutan, CI valida,
-> humano aprueba.
+The API supports:
 
-Los recursos del dominio (modelo, endpoints, reglas de negocio) se
-generarán por el flujo agéntico en vivo durante el workshop, a partir
-del Issue de demo (ver sección "Demo de referencia: cómo iniciar el flujo").
+- listing available rooms and capacities
+- creating reservations
+- listing reservations, optionally filtered by room
+- retrieving a reservation by ID
+- cancelling a future reservation
 
-## Qué hace este template
+Business rules currently implemented:
 
-- Planeación basada en **ATDD**: primero escenarios, luego implementación.
-- Separación de responsabilidades por agente:
-  - `agent-planner`
-  - `agent-developer`
-  - `agent-tester`
-- Validación automática con CI:
-  - alcance de cambios
-  - lint y formato
-  - seguridad
-  - tests BDD
-  - tests funcionales post-deploy
-- Control humano obligatorio antes del merge.
+- fixed room catalog: `A`, `B`, `C`
+- capacities: `4`, `8`, and `20`
+- no overlapping bookings for the same room and date
+- working hours restricted to `08:00`-`20:00`
+- minimum duration of `15` minutes
+- maximum duration of `4` hours
+- room capacity enforcement
+- reservation purpose must be at least `10` characters
+- only future reservations can be cancelled
 
-## Flujo de alto nivel
+## Technology stack
 
-```text
-Issue creado por humano en repo nuevo
-  -> label agentic-mission
-  -> workflow agentic-plan.yml
-  -> Copilot (agent-planner)
-  -> PR [ATDD] con archivos .feature
-  -> aprobación humana
-  -> merge a main
-  -> workflows agentic-develop.yml + agentic-test.yml
-  -> Issue [IMPL] + Issue [TEST]
-  -> Copilot implementa en paralelo
-  -> PR [IMPL] y PR [TEST]
-  -> CI + review + self-correction
-  -> aprobación humana
-  -> merge a main
-  -> preview.yml + functional-tests.yml
-```
+- Python 3.11+
+- FastAPI
+- Pydantic v2
+- pytest
+- pytest-bdd
+- httpx
+- Ruff
+- Bandit
+- GitHub Actions
+- GitHub CodeQL
+- Dependabot / Dependency Review
+- OWASP ZAP
 
-## Qué debes hacer primero en un repositorio nuevo
-
-### 1. Crear el repositorio desde el template
-
-1. En GitHub, usa **Use this template** sobre este repositorio.
-2. Crea un repo nuevo, por ejemplo: `workshop-devsecops-space-1`.
-3. Trabaja siempre sobre ese repo nuevo.
-
-### 2. Confirmar que Copilot Coding Agent esté habilitado
-
-Necesitas que la organización o cuenta tenga habilitado Copilot Coding Agent y
-que el repo nuevo pueda asignar a `copilot-swe-agent[bot]`.
-
-### 3. Tener disponibles los perfiles custom de agentes
-
-Este template asume que existe un repositorio `.github-private` con perfiles como:
-
-- `agents/agent-planner.agent.md`
-- `agents/agent-developer.agent.md`
-- `agents/agent-tester.agent.md`
-
-Sin esos perfiles, la asignación automática puede fallar o usar una configuración
-distinta a la esperada.
-
-### 4. Crear los labels del repositorio
-
-Debes crear estos labels en el repo nuevo antes de ejecutar el flujo:
-
-| Label | Uso | Obligatorio |
-|---|---|---|
-| `agentic-mission` | Dispara la planificación inicial | Sí |
-| `agentic-implementation` | Se usa al crear el Issue de implementación | Sí |
-| `agentic-testing` | Se usa al crear el Issue de testing funcional | Sí |
-| `needs-human-review` | Escalación cuando el loop no converge | Recomendado |
-
-Notas:
-
-- `needs-human-review` puede crearse automáticamente en la primera escalación,
-  pero conviene dejarlo creado desde el inicio.
-- Si `agentic-implementation` o `agentic-testing` no existen, la creación de los
-  Issues derivados puede fallar.
-
-Ejemplo con GitHub CLI:
-
-```bash
-gh label create agentic-mission --color 2563eb --description "Dispara la fase de planificación"
-gh label create agentic-implementation --color 16a34a --description "Issue o PR de implementación"
-gh label create agentic-testing --color f59e0b --description "Issue o PR de testing funcional"
-gh label create needs-human-review --color e11d48 --description "Requiere intervención humana"
-```
-
-### 5. Configurar secrets
-
-| Secret | Uso | Obligatorio |
-|---|---|---|
-| `AGENT_PAT` | Asignar Copilot, comentar en PRs, pasar draft a ready | Sí |
-| `CODESPACE_PAT` | Crear/eliminar Codespaces para `preview.yml` | Sí, si usarás preview |
-
-Notas sobre `AGENT_PAT`:
-
-- El template lo usa en:
-  - `agentic-plan.yml`
-  - `agentic-develop.yml`
-  - `agentic-test.yml`
-  - `agentic-ready-for-review.yml`
-  - `agentic-self-correct.yml`
-- Si no está configurado, parte del flujo seguirá funcionando, pero la asignación
-  automática de Copilot pasará a fallback manual.
-
-### 6. Activar GitHub Actions
-
-Verifica que Actions esté habilitado en el repo nuevo y que los workflows puedan
-ejecutarse.
-
-### 7. Configurar branch protection sobre `main`
-
-Recomendado:
-
-- Pull request obligatorio para mergear a `main`
-- Al menos 1 aprobación humana
-- Checks obligatorios en verde
-- Bloquear pushes directos a `main`
-
-Checks que deberías exigir como obligatorios:
-
-- `Scope Check`
-- `Lint & Format`
-- `Security Scan`
-- `Contratos BDD`
-- `Merge Gate`
-
-### 8. No eliminar `.devcontainer/`
-
-El workflow `preview.yml` depende del Codespace y de
-`.devcontainer/devcontainer.json` para:
-
-- instalar dependencias
-- levantar `uvicorn`
-- exponer el puerto `8000`
-
-Si lo cambias, el preview puede dejar de funcionar.
-
-## Estructura del repositorio
+## Repository structure
 
 ```text
 src/
@@ -179,361 +73,200 @@ src/
 └── services.py
 
 tests/
+├── conftest.py
 ├── features/
+│   └── reserva.feature
 ├── step_defs/
+│   └── test_reserva_steps.py
 └── functional/
+    ├── conftest.py
+    └── test_reserva_functional.py
+
+.devcontainer/
+└── devcontainer.json
 
 .github/
 ├── ISSUE_TEMPLATE/
-└── workflows/
+├── instructions/
+├── workflows/
+└── dependabot.yml
 ```
 
-## Roles y restricciones por fase
+## API surface
 
-| Fase | Agente | Entrega esperada | Restricción clave |
-|---|---|---|---|
-| Planeación | `agent-planner` | PR `[ATDD]` con `.feature` | No escribir Python |
-| Implementación | `agent-developer` | PR `[IMPL]` | Solo `src/` y `tests/step_defs/` |
-| Testing funcional | `agent-tester` | PR `[TEST]` | Solo `tests/functional/` |
-| Validación | CI | Checks en PR | Bloquea merge si falla |
-| Decisión final | Humano | Aprobación y merge | No delegable |
-
-## Cómo iniciar una ejecución correctamente
-
-### Paso 1. Crear el Issue usando el template
-
-Usa el template `.github/ISSUE_TEMPLATE/agentic-mission.yml`.
-
-El workflow `agentic-plan.yml` valida que el body del Issue contenga, como mínimo:
-
-- `### Misión`
-- `### Alcance`
-- `### Fuera de Alcance`
-- `### Restricciones Técnicas` o `### Restricciones`
-
-> **Nota:** El template de Issue también incluye los campos **Reglas de Negocio**
-> y **Ejemplos del Dominio** como obligatorios (GitHub UI los exige vía
-> `required: true`). El workflow solo valida explícitamente los 4 campos
-> originales; los 2 adicionales se garantizan por la UI.
-
-### Paso 2. Completar bien cada campo
-
-Guía práctica:
-
-- `Misión`
-  - Describe qué se quiere lograr en términos de negocio.
-  - No describas archivos o funciones internas.
-- `Alcance`
-  - Lista lo que sí debe incluir esta entrega.
-  - Usa bullets concretos.
-- `Fuera de Alcance`
-  - Lista explícitamente lo que el agente no debe tocar ni construir.
-- `Reglas de Negocio`
-  - Cada regla debe ser verificable y traducible 1:1 a un escenario Gherkin.
-  - Evita reglas ambiguas: "validar correctamente" no es verificable;
-    "la duración mínima es 15 minutos" sí lo es.
-  - Una regla faltante = un escenario que no se generará.
-- `Ejemplos del Dominio`
-  - Incluye datos realistas: nombres, valores, formatos.
-  - Incluye tanto ejemplos válidos como inválidos.
-  - Reduce la invención del agente: si provees datos, los usará.
-- `Restricciones Técnicas`
-  - Define stack, librerías permitidas, límites de arquitectura y reglas técnicas.
-
-### Demo de referencia: cómo iniciar el flujo
-
-El siguiente Issue de ejemplo usa el dominio de reservas de salas. Puedes
-copiarlo directamente al crear un Issue con el template `Misión Agéntica`:
-
-```md
-### Misión
-Permitir a los empleados de una empresa reservar salas de reunión disponibles,
-respetando la capacidad de cada sala y evitando solapamientos de horarios.
-
-### Alcance (In Scope)
-- Crear una reserva de sala con fecha, horario y número de asistentes.
-- Listar todas las reservas existentes, con filtro opcional por sala.
-- Consultar una reserva por su identificador.
-- Cancelar una reserva futura.
-
-### Fuera de Alcance
-- NO autenticación ni autorización.
-- NO base de datos (almacenamiento en memoria).
-- NO notificaciones por correo.
-- NO edición parcial de una reserva existente.
-- NO gestión del catálogo de salas (las salas son fijas: A, B, C).
-- NO recurrencia de reservas (cada reserva es individual).
-
-### Reglas de Negocio
-- Las salas existentes son únicamente: Sala A (capacidad 4),
-  Sala B (capacidad 8), Sala C (capacidad 20).
-- Una sala no puede tener dos reservas que se solapen en el mismo día.
-- La hora de fin debe ser posterior a la hora de inicio.
-- La duración mínima de una reserva es 15 minutos y la máxima es 4 horas.
-- Solo se permiten reservas en horario laboral, entre las 08:00 y las 20:00.
-- El número de asistentes no puede exceder la capacidad de la sala reservada.
-- El propósito de la reunión es obligatorio y debe tener al menos 10 caracteres.
-- Solo se pueden cancelar reservas futuras, no reservas que ya ocurrieron.
-
-### Ejemplos del Dominio
-Reserva válida:
-  sala: B
-  fecha: 2026-04-15
-  hora_inicio: "10:00"
-  hora_fin: "11:00"
-  solicitante: ana.lopez@empresa.com
-  asistentes: 5
-  proposito: Revisión semanal del equipo de plataforma
-
-Reserva inválida (excede capacidad):
-  sala: A
-  asistentes: 10
-  La Sala A solo admite 4 personas.
-
-Reserva inválida (solapamiento):
-  Si ya existe una reserva en la Sala B de 10:00 a 11:00, no se puede crear
-  otra reserva en la Sala B de 10:30 a 11:30.
-
-### Restricciones Técnicas
-- Python 3.11+
-- FastAPI + Pydantic v2
-- pytest-bdd
-- Storage en memoria (dict)
-- Sin dependencias nuevas
-- Sin modificar workflows ni configuración
-- Zona horaria: hora local del proceso, sin manejo explícito de TZ.
-  El campo `fecha` es tipo `date` y `hora_inicio`/`hora_fin` son strings `HH:MM`.
-- Cobertura máxima: 8 escenarios totales en el `.feature` generado.
-```
-
-### Paso 3. Aplicar o reaplicar el label `agentic-mission`
-
-El workflow inicial escucha el evento `issues:labeled`, por lo que el disparador
-real es que el label sea agregado al Issue.
-
-Recomendación operativa:
-
-1. Crea el Issue.
-2. Verifica que tenga el label `agentic-mission`.
-3. Si el workflow no corre, quita y vuelve a agregar el label manualmente.
-
-## Qué ocurre después
-
-### Fase 1. Planificación
-
-Workflow: `agentic-plan.yml`
-
-Qué hace:
-
-- valida la estructura del Issue
-- intenta asignar `copilot-swe-agent[bot]` con `custom_agent: agent-planner`
-- comenta el estado del proceso
-
-Resultado esperado:
-
-- PR draft o PR de trabajo con título:
-  - `[ATDD] Escenarios para: <titulo>`
-- Archivos creados en:
-  - `tests/features/`
-
-Qué debes revisar como humano:
-
-- que los escenarios cubran flujo principal
-- que incluyan validaciones
-- que haya al menos un caso límite
-- que exista al menos un escenario de seguridad
-- que no se mezclen detalles de implementación
-
-### Fase 2. Implementación y testing funcional en paralelo
-
-Workflows:
-
-- `agentic-develop.yml`
-- `agentic-test.yml`
-
-Ambos se disparan cuando se hace merge de un PR cuyo título empieza por `[ATDD]`.
-
-Qué crean:
-
-- un Issue `[IMPL] Implementación: ...`
-- un Issue `[TEST] Tests funcionales: ...`
-
-Qué agentes se asignan:
-
-- `agent-developer`
-- `agent-tester`
-
-Si la asignación automática falla:
-
-- asigna Copilot manualmente desde el sidebar del Issue
-- selecciona el agente correcto
-
-### Fase 3. Revisión y paso de draft a ready
-
-Workflow: `agentic-ready-for-review.yml`
-
-Reglas principales:
-
-- PR `[ATDD]` pasa a ready cuando recibe review `approved`
-- PR `[IMPL]` y `[TEST]` pasan a ready cuando Copilot revisa y no deja
-  sugerencias de código
-
-### Fase 4. Self-correction
-
-Workflow: `agentic-self-correct.yml`
-
-Aplica sobre PRs `[IMPL]` revisados por Copilot.
-
-Qué hace:
-
-- detecta si la review contiene bloques `suggestion`
-- si hay sugerencias, pide a Copilot corregirlas en la misma rama
-- intenta hasta 3 iteraciones
-- si no converge, agrega `needs-human-review`
-
-### Fase 5. CI obligatoria
-
-Workflow: `ci.yml`
-
-Validaciones incluidas:
-
-- `Scope Check`
-  - solo para PRs `[IMPL]`
-  - falla si se tocan `.feature`, workflows, `requirements*` o `CODEOWNERS`
-- `Lint & Format`
-  - `ruff check`
-  - `ruff format --check`
-- `Security Scan`
-  - `bandit`
-- `Contratos BDD`
-  - ejecuta `pytest`
-  - omite `tests/functional`
-- `Merge Gate`
-  - concentra el estado final requerido para merge
-
-### Fase 6. Preview y tests funcionales
-
-Workflows:
-
-- `preview.yml`
-- `functional-tests.yml`
-
-`preview.yml`:
-
-- corre en push a `main` o manualmente
-- crea un Codespace efímero
-- espera a que la app exponga el puerto `8000`
-- publica una URL accesible
-
-`functional-tests.yml`:
-
-- corre contra la URL del preview
-- ejecuta `pytest tests/functional/`
-- publica resumen de resultados
-
-## Matriz resumida de workflows
-
-| Workflow | Trigger | Propósito |
+| Method | Path | Purpose |
 |---|---|---|
-| `agentic-plan.yml` | label `agentic-mission` en Issue | Validar Issue y asignar `agent-planner` |
-| `agentic-develop.yml` | merge de PR `[ATDD]` | Crear Issue `[IMPL]` |
-| `agentic-test.yml` | merge de PR `[ATDD]` | Crear Issue `[TEST]` |
-| `agentic-ready-for-review.yml` | review submit en PR | Pasar draft a ready |
-| `agentic-self-correct.yml` | review de Copilot en `[IMPL]` | Aplicar loop de corrección |
-| `ci.yml` | PR a `main` | Validar calidad, seguridad y contratos |
-| `preview.yml` | push a `main` o manual | Levantar preview efímero |
-| `functional-tests.yml` | `workflow_call` o manual | Ejecutar tests funcionales |
+| `GET` | `/health` | Health check |
+| `GET` | `/api/v1/salas` | List rooms and capacities |
+| `POST` | `/api/v1/reservas` | Create a reservation |
+| `GET` | `/api/v1/reservas` | List reservations, optionally filtered by `sala` |
+| `GET` | `/api/v1/reservas/{reserva_id}` | Retrieve a reservation by ID |
+| `DELETE` | `/api/v1/reservas/{reserva_id}` | Cancel a future reservation |
+| `POST` | `/api/v1/_reset` | Reset in-memory state for testing |
 
-## Convenciones que debes respetar
+## Test strategy
 
-- Los `.feature` aprobados no se modifican en implementación.
-- El agente de implementación no debe tocar:
-  - `.github/workflows/`
-  - `requirements*.txt`
-  - `CODEOWNERS`
-- El agente tester solo debe crear archivos en `tests/functional/`.
-- No se agregan dependencias nuevas.
-- El almacenamiento esperado es en memoria.
+This repository includes three complementary validation layers:
 
-## Ejemplo de operación end-to-end
+| Layer | Location | Purpose |
+|---|---|---|
+| Business contract | `tests/features/reserva.feature` | Defines expected behavior in Spanish Gherkin |
+| Local BDD | `tests/step_defs/` | Verifies the application against the approved contract |
+| Post-deploy functional | `tests/functional/` | Exercises the deployed API over HTTP |
 
-1. Crear repo nuevo desde el template.
-2. Configurar labels, secrets y branch protection.
-3. Crear un Issue `[AGENT] ...` usando el template.
-4. Completar `Misión`, `Alcance`, `Fuera de Alcance` y `Restricciones Técnicas`.
-5. Aplicar o reaplicar `agentic-mission`.
-6. Revisar el PR `[ATDD]` generado por Copilot.
-7. Aprobar y mergear `[ATDD]`.
-8. Esperar la creación automática de los Issues `[IMPL]` y `[TEST]`.
-9. Revisar los PRs derivados y su CI.
-10. Aprobar y mergear a `main`.
-11. Validar `preview.yml` y luego `functional-tests.yml`.
+The contract already covers:
 
-## Ejecución local
+- successful reservation creation and lookup
+- successful cancellation of a future reservation
+- invalid time windows
+- capacity violations
+- schedule overlaps
+- invalid purpose length
+- empty result sets
+- unknown room rejection
+
+## Local development
+
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
-pytest tests/ -v --strict-markers
-ruff check src/ tests/
-ruff format --check src/ tests/
-bandit -r src/ -ll
 ```
 
-Si quieres correr la app localmente:
+Run the API:
 
 ```bash
 python -m uvicorn src.main:app --reload
 ```
 
-## Troubleshooting
+Open Swagger UI:
 
-### El workflow de planificación no corrió
+```text
+http://127.0.0.1:8000/docs
+```
 
-- Verifica que el Issue tenga `agentic-mission`.
-- Si el label ya estaba puesto al crear el Issue, vuelve a quitarlo y agrégalo.
-- Revisa que el body tenga:
-  - `### Misión`
-  - `### Alcance`
-  - `### Fuera de Alcance`
-  - `### Restricciones Técnicas`
+Run local quality checks:
 
-### Copilot no se asigna automáticamente
+```bash
+ruff check src/ tests/
+ruff format --check src/ tests/
+bandit -r src/
+pytest tests/ -v --tb=short --strict-markers
+```
 
-- Revisa `AGENT_PAT`.
-- Si falla, asigna Copilot manualmente en el Issue y elige:
-  - `agent-planner`
-  - `agent-developer`
-  - `agent-tester`
+Run functional tests against a deployed environment:
 
-### No se crean los Issues `[IMPL]` o `[TEST]`
+```bash
+pytest tests/functional/ -v --tb=short --base-url="https://your-api.example"
+```
 
-- Confirma que el PR mergeado empiece por `[ATDD]`.
-- Confirma que existan los labels:
-  - `agentic-implementation`
-  - `agentic-testing`
-- Verifica `AGENT_PAT`.
+## Delivery pipeline
 
-### El preview falla
+### Core CI
 
-- Verifica `CODESPACE_PAT`.
-- Revisa que `.devcontainer/devcontainer.json` siga exponiendo el puerto `8000`.
-- Revisa que `postCreateCommand` instale dependencias y arranque `uvicorn`.
+`ci.yml` validates pull requests with:
 
-### El PR quedó con `needs-human-review`
+- scope enforcement for `[IMPL]` pull requests
+- Ruff linting and formatting checks
+- Bandit security scanning
+- pytest-based contract validation
+- merge gate aggregation
 
-- El loop automático agotó 3 iteraciones.
-- Un humano debe revisar la discusión, decidir qué cambios aplicar y luego retirar
-  el label si corresponde.
+### Preview environments
 
-## Referencias internas
+`preview.yml` creates a short-lived GitHub Codespace on pushes to `main`,
+waits for the FastAPI app to come up on port `8000`, publishes the preview URL,
+and then triggers downstream post-deploy validation.
 
-- [.github/ISSUE_TEMPLATE/agentic-mission.yml](.github/ISSUE_TEMPLATE/agentic-mission.yml)
-- [.github/copilot-instructions.md](.github/copilot-instructions.md)
-- [.github/workflows/agentic-plan.yml](.github/workflows/agentic-plan.yml)
-- [.github/workflows/agentic-develop.yml](.github/workflows/agentic-develop.yml)
-- [.github/workflows/agentic-test.yml](.github/workflows/agentic-test.yml)
-- [.github/workflows/agentic-ready-for-review.yml](.github/workflows/agentic-ready-for-review.yml)
-- [.github/workflows/agentic-self-correct.yml](.github/workflows/agentic-self-correct.yml)
-- [.github/workflows/ci.yml](.github/workflows/ci.yml)
-- [.github/workflows/preview.yml](.github/workflows/preview.yml)
-- [.github/workflows/functional-tests.yml](.github/workflows/functional-tests.yml)
+### Security controls
+
+The security model is intentionally layered:
+
+| Control | Workflow | Purpose |
+|---|---|---|
+| SAST | `sast.yml` | CodeQL static analysis for Python |
+| SCA | `sca.yml` | Dependency Review on pull requests and scheduled `pip-audit` |
+| DAST | `dast.yml` | OWASP ZAP baseline scan against the preview deployment |
+| Fast feedback | `ci.yml` | Bandit in PR CI for quick Python-focused checks |
+
+For a public repository, this is a practical setup: GitHub-native controls for
+static analysis and dependency review, plus ZAP for a realistic DAST step.
+
+## Agentic workflow
+
+The repository also includes a three-phase agentic delivery flow:
+
+| Phase | Workflow | Outcome |
+|---|---|---|
+| Planning | `agentic-plan.yml` | Generates a draft `[ATDD]` pull request with Gherkin scenarios |
+| Implementation | `agentic-develop.yml` | Creates and assigns an `[IMPL]` issue |
+| Functional testing | `agentic-test.yml` | Creates and assigns a `[TEST]` issue |
+| Ready for review | `agentic-ready-for-review.yml` | Moves draft PRs to ready when Copilot finishes a change batch |
+| Self-correction | `agentic-self-correct.yml` | Requests follow-up fixes when Copilot review suggestions exist |
+
+This makes the repository useful both as:
+
+1. a working FastAPI service
+2. a reference implementation of an agent-governed CI/CD process
+
+## Required GitHub configuration
+
+If you want to use the full workflow, configure the following.
+
+### Labels
+
+- `agentic-mission`
+- `agentic-implementation`
+- `agentic-testing`
+- `needs-human-review`
+
+### Secrets
+
+| Secret | Purpose |
+|---|---|
+| `COPILOT_USER_ACCESS_TOKEN` | Assign Copilot to issues and mutate PR state where required |
+| `CODESPACE_PAT` | Create and manage preview Codespaces |
+
+### Recommended branch protection
+
+Protect `main` with:
+
+- pull requests required
+- at least one human approval
+- required status checks
+- direct pushes blocked
+
+Recommended required checks:
+
+- `Scope Check`
+- `Lint & Format`
+- `Security Scan`
+- `Contratos BDD`
+- `CodeQL Analysis (Python)`
+- `Dependency Review`
+
+If you also want to gate deployments, add the DAST workflow as a required check
+for the promotion path you use in class.
+
+## Suggested operating flow
+
+1. Open the issue template in `.github/ISSUE_TEMPLATE/agentic-mission.yml`.
+2. Create a business request with explicit scope and business rules.
+3. Apply the `agentic-mission` label.
+4. Review the generated `[ATDD]` pull request.
+5. Merge the approved scenarios.
+6. Let the repository create `[IMPL]` and `[TEST]` follow-up work.
+7. Show CI, security checks, preview creation, functional tests, and DAST.
+
+## Design constraints
+
+The implementation is intentionally constrained:
+
+- no database
+- no authentication or authorization
+- no recurring reservations
+- no partial updates
+- no notifications
+
+Those trade-offs keep the implementation compact and the delivery flow easy to
+reason about.

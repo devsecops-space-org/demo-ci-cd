@@ -184,3 +184,12 @@ jobs:
     with:
       base_url: ${{ needs.preview.outputs.api_url }}
     secrets: inherit
+
+  dast:
+    name: "DAST Scan"
+    needs: preview
+    if: needs.preview.outputs.api_url != ''
+    uses: ./.github/workflows/dast.yml
+    with:
+      base_url: ${{ needs.preview.outputs.api_url }}
+    secrets: inherit
