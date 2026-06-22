@@ -1,8 +1,4 @@
-# Agentic CI/CD Pipeline for FastAPI
-
-This repository provides a **production-style reference implementation** for
-modern CI/CD with GitHub Actions, GitHub-native security controls, and Copilot
-Coding Agent.
+# Agentic CI/CD Demo for FastAPI
 
 The application itself is intentionally small: a FastAPI service for **meeting
 room reservations** backed by in-memory storage. The value of the repository is
@@ -14,7 +10,7 @@ the delivery workflow around it:
 - preview environments with GitHub Codespaces
 - layered security checks for **SAST, SCA, and DAST**
 
-## Why this repository works well as a reference
+## Why this repo works well for a demo
 
 The domain is simple enough to understand in minutes, but rich enough to show
 real delivery controls:
@@ -25,7 +21,7 @@ real delivery controls:
 - future-only cancellation
 - contract-driven testing
 
-That keeps the focus on the **delivery pipeline**, not the business domain.
+That keeps the audience focused on the **pipeline**, not the business domain.
 
 ## What the application does
 
@@ -180,7 +176,7 @@ and then triggers downstream post-deploy validation.
 
 ### Security controls
 
-The security model is intentionally layered:
+This demo includes a layered security story that is easy to explain live:
 
 | Control | Workflow | Purpose |
 |---|---|---|
@@ -206,12 +202,12 @@ The repository also includes a three-phase agentic delivery flow:
 
 This makes the repository useful both as:
 
-1. a working FastAPI service
-2. a reference implementation of an agent-governed CI/CD process
+1. a working FastAPI demo
+2. a classroom example of an agent-governed CI/CD process
 
 ## Required GitHub configuration
 
-If you want to use the full workflow, configure the following.
+If you want to use the full workflow in a live demo, configure the following.
 
 ### Labels
 
@@ -248,7 +244,7 @@ Recommended required checks:
 If you also want to gate deployments, add the DAST workflow as a required check
 for the promotion path you use in class.
 
-## Suggested operating flow
+## Suggested workshop flow
 
 1. Open the issue template in `.github/ISSUE_TEMPLATE/agentic-mission.yml`.
 2. Create a business request with explicit scope and business rules.
@@ -260,7 +256,7 @@ for the promotion path you use in class.
 
 ## Design constraints
 
-The implementation is intentionally constrained:
+This demo is intentionally constrained:
 
 - no database
 - no authentication or authorization
@@ -268,5 +264,5 @@ The implementation is intentionally constrained:
 - no partial updates
 - no notifications
 
-Those trade-offs keep the implementation compact and the delivery flow easy to
-reason about.
+Those trade-offs keep the implementation compact and make the pipeline easier to
+demonstrate in a classroom setting.
